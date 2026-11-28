@@ -81,23 +81,22 @@ class Wolf(Animal):
     def find_closest_sheep(self, list_of_sheep: list[Sheep]):
         logging.debug("Entering finding closest shep function")
         wolf_x, wolf_y = self.pos_x, self.pos_y
-        closest_index: int | None = None
+        closest_sheep = None
         min_dist_squared = float("inf")
-        min_diff_x = 0
-        min_diff_y = 0
 
-        for i, sheep in enumerate(list_of_sheep):
+        for sheep in list_of_sheep:
             diff_x = sheep.pos_x - wolf_x
             diff_y = sheep.pos_y - wolf_y
             distance_squared = diff_x * diff_x + diff_y * diff_y
 
             if distance_squared < min_dist_squared:
-                min_diff_x = diff_x
-                min_diff_y = diff_y
                 min_dist_squared = distance_squared
-                closest_index = i
+                closest_sheep = sheep
                 
-        return closest_index, min_dist_squared, min_diff_x, min_diff_y
+        if closest_sheep is None:
+            return None, None
+
+        return closest_sheep, sqrt(min_dist_squared)
 
     def catch_action(self, sheep: Sheep):
         logging.info("Wolf moved")
@@ -109,10 +108,10 @@ class Wolf(Animal):
         )
         sheep.set_killed()
 
-    def catch_attempt(self, min_dist_squared, min_diff_x, min_diff_y, sheep):
+    def catch_attempt(self, sheep: Sheep, distance: float):
         logging.debug("Attempting to catch a sheep")
         closest_sheep_id = sheep.sheep_id
-        if min_dist_squared <= self.step * self.step:
+        if distance <= self.step:
             self.catch_action(sheep=sheep)
             logging.info("Sheep got caught! sheep_id: %d", closest_sheep_id)
             return {"result": "eaten", "sheep_id": closest_sheep_id}
@@ -120,42 +119,37 @@ class Wolf(Animal):
             "Moving towards the closest sheep. sheep_id: %s",
             closest_sheep_id,
         )
-        self.move_towards(min_diff_x, min_diff_y, sqrt(min_dist_squared))
+        self.move_towards(sheep, distance)
         return {"result": "chasing", "sheep_id": closest_sheep_id}
 
     def try_catching(self, list_of_sheep: list[Sheep]):
-        if not list_of_sheep:
-            logging.critical("No sheep parsed")
-            return {"result": "ERROR: No sheep parsed", "sheep_id": -404}
+        sheep_to_catch, distance = self.find_closest_sheep(list_of_sheep)
 
-        closest_index, min_dist_squared, min_diff_x, min_diff_y = (
-            self.find_closest_sheep(list_of_sheep=list_of_sheep)
-        )
-
-        if closest_index is None:
+        if sheep_to_catch is None:
+            logging.error("No sheep available to catch")
             return {
-                "result": "ERROR: Didn't find closest sheep index",
-                "sheep_id": None,
+                "result": "no_target",
+                "sheep_id": None
             }
         
-        sheep_to_catch = list_of_sheep[closest_index]
         logging.debug(
             "Wolf determined closest sheep: %d at distance %s",
             sheep_to_catch.sheep_id,
-            sqrt(min_dist_squared),
+            distance,
         )
         
         return self.catch_attempt(
-            min_dist_squared=min_dist_squared,
-            min_diff_x=min_diff_x,
-            min_diff_y=min_diff_y,
             sheep=sheep_to_catch,
+            distance=distance
         )
 
-    def move_towards(self, diff_x, diff_y, distance):
+    def move_towards(self, sheep: Sheep, distance: float):
+        diff_x = sheep.pos_x - self.pos_x
+        diff_y = sheep.pos_y - self.pos_y
         
         vec_x = diff_x / distance
         vec_y = diff_y / distance
+        
         self.move(
             pos_x=(self.pos_x + vec_x * self.step),
             pos_y=(self.pos_y + vec_y * self.step),
