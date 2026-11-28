@@ -1,41 +1,54 @@
-"""Main loop of our simulation"""
-
+import argparse
 import logging
 
-from config import load_config, parse_arguments
+from animal import Sheep, Wolf
+from config import load_config
 from logger import setup_logger
 from save import save_alive, save_positions
-from sheep import Sheep
-from wolf import Wolf
 
 
-def pack_history(
-    position_history: list, round_index, wolf: Wolf, sheep_list: list[Sheep]
-):
-    position_history.append(
-        {
-            "round_no": round_index,
-            "wolf_pos": (wolf.pos_x, wolf.pos_y),
-            "sheep_pos": [
-                (sheep.pos_x, sheep.pos_y) if sheep.is_alive() else None
-                for sheep in sheep_list
-            ],
-        }
+DEFAULT_ROUNDS = 50
+DEFAULT_SHEEP_COUNT = 15
+
+
+def positive_int(number):
+    number = int(number)
+    if number > 0:
+        return number
+    raise argparse.ArgumentTypeError(f"{number} is not a positive integer")
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(
+        prog="Wolf-Sheep simulation",
+        description="Simulation involving a wolf that tries "
+        "to catch sheep scattered in a meadow",
+    )
+    parser.add_argument("-c", "--config", type=str, help="configuration file")
+
+    log_choices = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+    parser.add_argument(
+        "-l", "--log", type=str, choices=log_choices, help="set the logging level"
     )
 
+    parser.add_argument(
+        "-r", "--rounds", type=positive_int, default=DEFAULT_ROUNDS, help="number of rounds"
+    )
 
-def simulate():
-    
-    args = parse_arguments()
-    setup_logger(args.log)
+    parser.add_argument(
+        "-s", "--sheep", type=positive_int, default=DEFAULT_SHEEP_COUNT, help="sheep amount"
+    )
 
+    parser.add_argument(
+        "-w", "--wait", action="store_true", help="wait for input between rounds"
+    )
+
+    return parser.parse_args()
+
+
+def simulate(config, amount_of_sheep, max_rounds, wait):
     position_history = []
     alive_history = []
-
-    config = load_config(args.config)
-    amount_of_sheep = args.sheep
-    max_rounds = args.rounds
-    wait = args.wait
 
     amount_alive = amount_of_sheep
 
@@ -50,7 +63,7 @@ def simulate():
 
     logging.debug("Simulation has started")
     while round_index <= max_rounds and amount_alive > 0:
-        logging.info("Round %s started", round_index)
+        logging.info("Round %d started", round_index)
         alive_sheep = [sheep for sheep in list_of_sheep if sheep.is_alive()]
         for sheep in alive_sheep:
             sheep.move_randomly()
@@ -70,7 +83,16 @@ def simulate():
             sheep_id=result["sheep_id"],
         )
 
-        pack_history(position_history, round_index, wolf, list_of_sheep)
+        position_history.append(
+            {
+                "round_no": round_index,
+                "wolf_pos": (wolf.pos_x, wolf.pos_y),
+                "sheep_pos": [
+                    (sheep.pos_x, sheep.pos_y) if sheep.is_alive() else None
+                    for sheep in list_of_sheep
+                ],
+            }
+        )
         alive_history.append((round_index, amount_alive))
 
         save_positions(position_history=position_history)
@@ -79,7 +101,7 @@ def simulate():
         save_alive(alive_history)
         logging.debug("Alive sheep counts saved to alive.csv")
         logging.info(
-            "Round %s ended! Sheep alive: %s",
+            "Round %d ended! Sheep alive: %d",
             round_index,
             amount_alive,
         )
@@ -109,5 +131,13 @@ def show_round_summary(
         print("No sheep in sight.")
 
 
+def main():
+    args = parse_arguments()
+    setup_logger(args.log)
+    config = load_config(args.config)
+
+    simulate(config, args.sheep, args.rounds, args.wait)
+
+
 if __name__ == "__main__":
-    simulate()
+    main()
