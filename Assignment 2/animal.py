@@ -114,23 +114,21 @@ class Wolf(Animal):
         if distance <= self.step:
             self.catch_action(sheep=sheep)
             logging.info("Sheep got caught! sheep_id: %d", closest_sheep_id)
-            return {"result": "eaten", "sheep_id": closest_sheep_id}
+            return closest_sheep_id, True
         logging.debug(
             "Moving towards the closest sheep. sheep_id: %s",
             closest_sheep_id,
         )
         self.move_towards(sheep, distance)
-        return {"result": "chasing", "sheep_id": closest_sheep_id}
+        logging.info("Wolf is chasing sheep %d", closest_sheep_id)
+        return closest_sheep_id, False
 
     def try_catching(self, list_of_sheep: list[Sheep]):
         sheep_to_catch, distance = self.find_closest_sheep(list_of_sheep)
 
         if sheep_to_catch is None:
             logging.error("No sheep available to catch")
-            return {
-                "result": "no_target",
-                "sheep_id": None
-            }
+            return None, False
         
         logging.debug(
             "Wolf determined closest sheep: %d at distance %s",
@@ -149,8 +147,15 @@ class Wolf(Animal):
         
         vec_x = diff_x / distance
         vec_y = diff_y / distance
-        
+
         self.move(
             pos_x=(self.pos_x + vec_x * self.step),
             pos_y=(self.pos_y + vec_y * self.step),
+        )
+
+        logging.info("Wolf moved")
+        logging.debug(
+            "New wolf position is: (%s, %s)",
+            self.pos_x,
+            self.pos_y,
         )

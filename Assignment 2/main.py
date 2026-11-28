@@ -28,19 +28,23 @@ def parse_arguments():
 
     log_choices = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
     parser.add_argument(
-        "-l", "--log", type=str, choices=log_choices, help="set the logging level"
+        "-l", "--log", type=str, choices=log_choices,
+        help="set the logging level"
     )
 
     parser.add_argument(
-        "-r", "--rounds", type=positive_int, default=DEFAULT_ROUNDS, help="number of rounds"
+        "-r", "--rounds", type=positive_int, default=DEFAULT_ROUNDS,
+        help="number of rounds"
     )
 
     parser.add_argument(
-        "-s", "--sheep", type=positive_int, default=DEFAULT_SHEEP_COUNT, help="sheep amount"
+        "-s", "--sheep", type=positive_int, default=DEFAULT_SHEEP_COUNT,
+        help="sheep amount"
     )
 
     parser.add_argument(
-        "-w", "--wait", action="store_true", help="wait for input between rounds"
+        "-w", "--wait", action="store_true",
+        help="wait for input between rounds"
     )
 
     return parser.parse_args()
@@ -69,9 +73,9 @@ def simulate(config, amount_of_sheep, max_rounds, wait):
             sheep.move_randomly()
         logging.info("All alive sheep moved")
 
-        result = wolf.try_catching(list_of_sheep=alive_sheep)
+        sheep_id, is_eaten = wolf.try_catching(list_of_sheep=alive_sheep)
 
-        if result["result"] == "eaten":
+        if is_eaten:
             amount_alive -= 1
 
         show_round_summary(
@@ -79,8 +83,8 @@ def simulate(config, amount_of_sheep, max_rounds, wait):
             amount_alive,
             wolf.pos_x,
             wolf.pos_y,
-            status=result["result"],
-            sheep_id=result["sheep_id"],
+            sheep_id,
+            is_eaten,
         )
 
         position_history.append(
@@ -116,19 +120,19 @@ def simulate(config, amount_of_sheep, max_rounds, wait):
 
 
 def show_round_summary(
-    round_index, amount_alive, wpos_x, wpos_y, status, sheep_id
+    round_index, amount_alive, wpos_x, wpos_y, sheep_id, is_eaten
 ):
     print()
     print(f"=== Round no. {round_index} ===")
     print(f"Amount of sheep left: {amount_alive}")
     print(f"Wolf's position is: ({wpos_x:.3f}, {wpos_y:.3f})")
 
-    if status == "eaten":
-        print(f"Sheep {sheep_id} was eaten")
-    elif status == "chasing":
-        print(f"Wolf is chasing sheep {sheep_id}")
-    else:
+    if sheep_id is None:
         print("No sheep in sight.")
+    elif is_eaten:
+        print(f"Sheep {sheep_id} was eaten")
+    else:
+        print(f"Wolf is chasing sheep {sheep_id}")
 
 
 def main():
