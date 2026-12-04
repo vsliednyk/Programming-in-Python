@@ -1,0 +1,1 @@
+"""Flask application initialization and route registration."""

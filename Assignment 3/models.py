@@ -1,0 +1,1 @@
+"""Database model and shared CRUD operations using SQLAlchemy ORM."""
